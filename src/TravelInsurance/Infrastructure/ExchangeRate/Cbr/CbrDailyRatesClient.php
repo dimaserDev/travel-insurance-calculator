@@ -18,6 +18,7 @@ final readonly class CbrDailyRatesClient
     /** CBR sets rates for days of this timezone. */
     public const string TIMEZONE = 'Europe/Moscow';
 
+    private const string REQUEST_DATE_FORMAT = 'd/m/Y';
     private const string TABLE_DATE_FORMAT = 'd.m.Y';
 
     public function __construct(
@@ -28,15 +29,17 @@ final readonly class CbrDailyRatesClient
     }
 
     /**
-     * @param \DateTimeImmutable $date day in the CBR (Moscow) timezone
+     * @param \DateTimeImmutable $date any moment of the wanted day; the day is taken in the CBR (Moscow) timezone
      *
      * @throws ExchangeRateUnavailableException
      */
     public function fetch(\DateTimeImmutable $date): CbrDailyRates
     {
+        $cbrDay = $date->setTimezone(new \DateTimeZone(self::TIMEZONE));
+
         try {
             $xml = $this->httpClient->request('GET', $this->dailyRatesUrl, [
-                'query' => ['date_req' => $date->format('d/m/Y')],
+                'query' => ['date_req' => $cbrDay->format(self::REQUEST_DATE_FORMAT)],
                 'timeout' => $this->timeoutSeconds,
                 'max_duration' => $this->timeoutSeconds,
             ])->getContent();
@@ -76,7 +79,7 @@ final readonly class CbrDailyRatesClient
             $value = self::parseDecimal((string) $valute->Value);
             $nominal = self::parseDecimal((string) $valute->Nominal);
             // A broken row must not take down the other currencies; its own currency is then reported as absent.
-            if (null === $value || null === $nominal || $nominal <= 0) {
+            if (null === $value || $value <= 0 || null === $nominal || $nominal <= 0) {
                 continue;
             }
             $rubPerUnit[(string) $valute->CharCode] = $value / $nominal;

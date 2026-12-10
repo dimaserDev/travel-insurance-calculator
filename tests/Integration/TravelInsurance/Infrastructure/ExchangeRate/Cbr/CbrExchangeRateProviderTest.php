@@ -54,12 +54,32 @@ final class CbrExchangeRateProviderTest extends KernelTestCase
             FakeCbrResponseFactory::fixture('XML_daily_test_rates.xml'),
         );
 
-        $this->provider->getRate('EUR', new \DateTimeImmutable('2025-10-05 23:30', new \DateTimeZone('Europe/Moscow')));
+        $lateEvening = $this->provider->getRate('EUR', new \DateTimeImmutable('2025-10-05 23:30', new \DateTimeZone('Europe/Moscow')));
         // 21:30 UTC on Oct 5 is already 00:30 on Oct 6 in Moscow: a new day, a new table.
-        $this->provider->getRate('EUR', new \DateTimeImmutable('2025-10-05 21:30', new \DateTimeZone('UTC')));
+        $nextDay = $this->provider->getRate('EUR', new \DateTimeImmutable('2025-10-05 21:30', new \DateTimeZone('UTC')));
 
         self::assertSame(2, $this->cbr->requestCount());
         self::assertStringEndsWith('date_req=06/10/2025', urldecode((string) $this->cbr->lastRequestedUrl()));
+        self::assertSame(96.0525, $lateEvening->rubPerUnit);
+        self::assertSame(80.0, $nextDay->rubPerUnit, 'The new day must be served from the new table, not from the cache.');
+    }
+
+    public function testTableWithoutTheCurrencyIsNotKeptForTheDay(): void
+    {
+        $this->cbr->respondWith(
+            new MockResponse('<?xml version="1.0"?><ValCurs Date="04.10.2025" name="Foreign Currency Market"></ValCurs>'),
+            FakeCbrResponseFactory::fixture('XML_daily_2025-10-04.xml'),
+        );
+        $today = new \DateTimeImmutable('2025-10-05 12:00', new \DateTimeZone('Europe/Moscow'));
+
+        try {
+            $this->provider->getRate('EUR', $today);
+            self::fail('A table without the currency must surface as unavailable rate.');
+        } catch (ExchangeRateUnavailableException) {
+        }
+
+        self::assertSame(96.0525, $this->provider->getRate('EUR', $today)->rubPerUnit);
+        self::assertSame(2, $this->cbr->requestCount());
     }
 
     public function testFailureIsNotCached(): void

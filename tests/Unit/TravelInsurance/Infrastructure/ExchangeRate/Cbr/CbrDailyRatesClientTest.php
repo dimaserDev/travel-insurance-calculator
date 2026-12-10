@@ -25,6 +25,35 @@ final class CbrDailyRatesClientTest extends TestCase
         self::assertSame('GET', $response->getRequestMethod());
         self::assertSame(self::URL.'?date_req=05/10/2025', urldecode($response->getRequestUrl()));
         self::assertSame(5.0, $response->getRequestOptions()['timeout']);
+        self::assertSame(5.0, $response->getRequestOptions()['max_duration']);
+    }
+
+    public function testRequestsTheMoscowDayOfTheGivenMoment(): void
+    {
+        $response = FakeCbrResponseFactory::fixture('XML_daily_2025-10-04.xml');
+
+        // 21:30 UTC on Oct 4 is already 00:30 on Oct 5 in Moscow.
+        self::client($response)->fetch(new \DateTimeImmutable('2025-10-04 21:30', new \DateTimeZone('UTC')));
+
+        self::assertStringEndsWith('date_req=05/10/2025', urldecode($response->getRequestUrl()));
+    }
+
+    public function testNonPositiveRateIsTreatedAsAbsent(): void
+    {
+        $rates = self::client(new MockResponse(self::table(
+            '<Valute><CharCode>USD</CharCode><Nominal>1</Nominal><Value>0,0000</Value></Valute>'
+            .'<Valute><CharCode>GBP</CharCode><Nominal>1</Nominal><Value>-109,9138</Value></Valute>'
+            .'<Valute><CharCode>EUR</CharCode><Nominal>1</Nominal><Value>80,0000</Value></Valute>',
+        )))->fetch(new \DateTimeImmutable('2025-10-05'));
+
+        self::assertSame(80.0, $rates->rateFor('EUR')->rubPerUnit);
+        foreach (['USD', 'GBP'] as $currency) {
+            try {
+                $rates->rateFor($currency);
+                self::fail(\sprintf('A non-positive %s rate must not be usable.', $currency));
+            } catch (ExchangeRateUnavailableException) {
+            }
+        }
     }
 
     public function testParsesRealCbrResponse(): void
