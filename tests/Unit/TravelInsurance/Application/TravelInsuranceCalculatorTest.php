@@ -19,7 +19,7 @@ final class TravelInsuranceCalculatorTest extends TestCase
 {
     private const string NOW = '2025-10-05 12:00:00';
 
-    public function testPricesAssignmentExample(): void
+    public function testPricesTermsAtTodaysRate(): void
     {
         $calculator = self::calculator([30000 => 0.6], ['EUR' => 80.0]);
 
@@ -32,28 +32,6 @@ final class TravelInsuranceCalculatorTest extends TestCase
         self::assertSame(1.8, $quote->totalCost);
         self::assertSame(80.0, $quote->exchangeRate);
         self::assertSame(144.0, $quote->totalCostRub);
-    }
-
-    public function testRoundsRateToFourDecimals(): void
-    {
-        $calculator = self::calculator([50000 => 0.8], ['USD' => 90.12345]);
-
-        $quote = $calculator->calculate(self::terms(50000, '2025-10-01', '2025-10-02', 'USD'));
-
-        self::assertSame(1.6, $quote->totalCost);
-        self::assertSame(90.1235, $quote->exchangeRate);
-        self::assertSame(144.2, $quote->totalCostRub);
-    }
-
-    public function testConvertsTheRoundedCostThatTheCustomerSees(): void
-    {
-        // Converting the unrounded 0.335 would give 33.5 RUB; the customer sees 0.34, so the RUB price is 34.
-        $calculator = self::calculator([30000 => 0.335], ['EUR' => 100.0]);
-
-        $quote = $calculator->calculate(self::terms(30000, '2025-10-01', '2025-10-01', 'EUR'));
-
-        self::assertSame(0.34, $quote->totalCost);
-        self::assertSame(34.0, $quote->totalCostRub);
     }
 
     public function testUsesTodaysRateAndReportsItsActualDate(): void

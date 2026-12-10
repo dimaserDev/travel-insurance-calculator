@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\TravelInsurance\Presentation\Http\Response;
 
-use App\TravelInsurance\Application\TravelInsuranceQuote;
+use App\TravelInsurance\Domain\TravelInsuranceQuote;
 
 final readonly class CalculateTravelInsuranceResponse implements \JsonSerializable
 {

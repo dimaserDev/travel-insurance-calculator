@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\TravelInsurance\Infrastructure\ExchangeRate\Cbr;
 
-use App\TravelInsurance\Application\ExchangeRate\ExchangeRate;
 use App\TravelInsurance\Application\ExchangeRate\ExchangeRateProviderInterface;
+use App\TravelInsurance\Domain\ExchangeRate;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 

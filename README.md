@@ -78,16 +78,17 @@ Domain/                      чистый PHP: бизнес-правила
   TravelPolicyTerms          что страхуем: сумма, период, валюта
   DailyCoefficientTable      сумма → дневной коэффициент; единственный источник допустимых сумм
   SupportedCurrencies        единственный источник допустимых валют
+  ExchangeRate               курс: рублей за единицу валюты и дата, на которую он установлен
+  TravelInsuranceQuote       итог расчёта: округление и пересчёт в рубли (TravelInsuranceQuote::price)
   Premium/
     PremiumFormulaInterface  правило расчёта премии (точка расширения)
     DailyCoefficientFormula  коэффициент × дни
     Premium                  результат: сумма, коэффициент, дни
 Application/                 сценарий и порты
-  TravelInsuranceCalculator  формула → курс на сегодня → округление
-  TravelInsuranceQuote       итог расчёта
+  TravelInsuranceCalculator  только оркестрация: валюта → формула → курс на сегодня → TravelInsuranceQuote::price
   ExchangeRate/
     ExchangeRateProviderInterface   порт источника курсов
-    ExchangeRate, ExchangeRateUnavailableException
+    ExchangeRateUnavailableException
 Infrastructure/ExchangeRate/Cbr/   адаптер ЦБ РФ, реализует порт
   CbrDailyRatesClient        HTTP + разбор XML_daily.asp
   CbrDailyRates              разобранная таблица за день
@@ -114,6 +115,8 @@ Presentation/Http/
   поэтому «страховочного» преобразования доменных исключений в 422 нет.
 - **Курс кешируется таблицей целиком** на московские сутки: один запрос к ЦБ обслуживает и EUR, и USD.
   Исключение бросается внутри колбэка кеша, поэтому сбой не кешируется и следующий запрос снова идёт в ЦБ.
+- **Правила денег в домене.** Округление и формула `totalCostRub` живут в `TravelInsuranceQuote::price()`
+  и тестируются без часов и провайдера; сценарий только собирает данные.
 - **Деньги во float.** Задание явно допускает float и задаёт `round(x, 2)`, поэтому библиотека денег не нужна.
 
 ## Точки расширения

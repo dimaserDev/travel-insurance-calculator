@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\TravelInsurance\Application\ExchangeRate;
+namespace App\TravelInsurance\Domain;
 
 /**
  * Price of one unit of a foreign currency in rubles, as set on a given date.

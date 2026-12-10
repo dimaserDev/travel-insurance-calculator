@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
-use App\TravelInsurance\Application\ExchangeRate\ExchangeRate;
 use App\TravelInsurance\Application\ExchangeRate\ExchangeRateProviderInterface;
 use App\TravelInsurance\Application\ExchangeRate\ExchangeRateUnavailableException;
+use App\TravelInsurance\Domain\ExchangeRate;
 
 /**
  * Fake rate source with fixed rates; records the dates it was asked for.

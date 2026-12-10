@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\TravelInsurance\Application\ExchangeRate;
 
+use App\TravelInsurance\Domain\ExchangeRate;
+
 interface ExchangeRateProviderInterface
 {
     /**

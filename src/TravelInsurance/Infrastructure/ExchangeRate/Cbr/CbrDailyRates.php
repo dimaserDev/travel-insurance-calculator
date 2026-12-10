@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\TravelInsurance\Infrastructure\ExchangeRate\Cbr;
 
-use App\TravelInsurance\Application\ExchangeRate\ExchangeRate;
 use App\TravelInsurance\Application\ExchangeRate\ExchangeRateUnavailableException;
+use App\TravelInsurance\Domain\ExchangeRate;
 
 /**
  * One parsed CBR daily rates table (XML_daily.asp response).
