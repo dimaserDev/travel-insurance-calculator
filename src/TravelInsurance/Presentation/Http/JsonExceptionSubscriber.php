@@ -76,6 +76,9 @@ final readonly class JsonExceptionSubscriber implements EventSubscriberInterface
      */
     private static function error(int $status, string $message, array $violations = [], array $headers = []): JsonResponse
     {
-        return new JsonResponse(['error' => $message, 'violations' => $violations], $status, $headers);
+        // Plain quotes and Cyrillic instead of the HTML-safe " escapes: this is an API, not a page.
+        return new JsonResponse(status: $status, headers: $headers)
+            ->setEncodingOptions(\JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES)
+            ->setData(['error' => $message, 'violations' => $violations]);
     }
 }

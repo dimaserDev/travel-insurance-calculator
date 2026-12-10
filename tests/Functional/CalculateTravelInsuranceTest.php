@@ -108,6 +108,17 @@ final class CalculateTravelInsuranceTest extends WebTestCase
         self::assertSame(0, $this->cbr->requestCount());
     }
 
+    public function testErrorMessageIsReadableWithoutJsonDecoding(): void
+    {
+        $this->postJson(['currency' => 'GBP'] + self::EXAMPLE);
+
+        self::assertResponseStatusCodeSame(422);
+        self::assertStringContainsString(
+            'Currency \"GBP\" is not supported',
+            (string) $this->client->getResponse()->getContent(),
+        );
+    }
+
     /**
      * @return iterable<string, array{array<string, mixed>, string}>
      */
