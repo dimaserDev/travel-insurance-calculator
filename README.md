@@ -1,0 +1,162 @@
+# Калькулятор стоимости полиса ВЗР
+
+JSON API, которое считает стоимость полиса страхования выезжающих за рубеж:
+в валюте полиса и в рублях по курсу ЦБ РФ на сегодня.
+
+Symfony 8.2, PHP 8.4+ (Docker-образ: 8.5), Docker. Локально PHP не нужен.
+
+## Запуск
+
+```bash
+make install   # composer install в контейнере
+make up        # API на http://localhost:8000 + Redis
+make test      # PHPUnit: unit, integration, functional
+make cs        # php-cs-fixer (@Symfony + @PER-CS), только проверка
+make stan      # PHPStan, уровень 8
+```
+
+## API
+
+`POST /api/travel-insurance/calculate`, `Content-Type: application/json`
+
+```bash
+curl -s http://localhost:8000/api/travel-insurance/calculate \
+  -H 'Content-Type: application/json' \
+  -d '{"insuranceAmount":30000,"startDate":"2025-10-01","endDate":"2025-10-03","currency":"EUR"}'
+```
+
+Ответ `200` (при курсе EUR = 80):
+
+```json
+{
+  "insuranceAmount": 30000,
+  "currency": "EUR",
+  "tripDays": 3,
+  "dailyCoefficient": 0.6,
+  "totalCost": 1.8,
+  "totalCostRub": 144.0,
+  "exchangeRate": 80.0,
+  "exchangeRateDate": "2025-10-04"
+}
+```
+
+| Поле | Смысл |
+|---|---|
+| `tripDays` | дни поездки, оба крайних дня включительно (поездка в один день = 1) |
+| `totalCost` | `dailyCoefficient × tripDays`, `round(x, 2)` |
+| `exchangeRate` | рублей за 1 единицу валюты (`Value / Nominal` из ЦБ), `round(x, 4)` |
+| `totalCostRub` | `round(totalCost × exchangeRate, 2)`: считается от уже округлённых чисел, которые видит клиент (1.8 × 80 = 144) |
+| `exchangeRateDate` | дата, на которую ЦБ установил курс. В выходные и праздники она раньше сегодняшней |
+
+«Сегодня» берётся по Москве, потому что ЦБ устанавливает курсы на московские сутки.
+
+### Ошибки
+
+Тело ошибки всегда одной формы:
+
+```json
+{"error": "Request validation failed.", "violations": [{"field": "currency", "message": "Currency \"GBP\" is not supported. Supported currencies: EUR, USD."}]}
+```
+
+| Код | Когда |
+|---|---|
+| 400 | битый JSON, пустое тело, JSON не объект (`[]`, `"x"`) |
+| 415 | `Content-Type` не JSON |
+| 422 | нет поля, `null`, неверный тип (`"abc"`, `30000.5`), сумма или валюта не поддерживается, дата не в формате `Y-m-d` или не существует (`2025-02-30`), дата окончания раньше даты начала |
+| 503 | курс недоступен: ЦБ не отвечает, ответил ошибкой или мусором, в таблице нет валюты |
+
+Ошибка во входных данных никогда не даёт 5xx. Валюта сравнивается строго: `eur` и `" EUR"` отклоняются, а не исправляются.
+
+## Архитектура
+
+Один модуль `src/TravelInsurance`, слои в стиле DDD. Зависимости направлены внутрь:
+Domain и Application не импортируют Symfony.
+
+```
+Domain/                      чистый PHP: бизнес-правила
+  TripPeriod                 период поездки, считает дни; конец раньше начала = исключение
+  TravelPolicyTerms          что страхуем: сумма, период, валюта
+  DailyCoefficientTable      сумма → дневной коэффициент; единственный источник допустимых сумм
+  SupportedCurrencies        единственный источник допустимых валют
+  Premium/
+    PremiumFormulaInterface  правило расчёта премии (точка расширения)
+    DailyCoefficientFormula  коэффициент × дни
+    Premium                  результат: сумма, коэффициент, дни
+Application/                 сценарий и порты
+  TravelInsuranceCalculator  формула → курс на сегодня → округление
+  TravelInsuranceQuote       итог расчёта
+  ExchangeRate/
+    ExchangeRateProviderInterface   порт источника курсов
+    ExchangeRate, ExchangeRateUnavailableException
+Infrastructure/ExchangeRate/Cbr/   адаптер ЦБ РФ, реализует порт
+  CbrDailyRatesClient        HTTP + разбор XML_daily.asp
+  CbrDailyRates              разобранная таблица за день
+  CbrExchangeRateProvider    кеширует таблицу до конца московских суток
+Presentation/Http/
+  CalculateTravelInsuranceController   тонкий: DTO → сценарий → ответ
+  Request/, Response/, Validator/      DTO и ограничения валидации
+  JsonExceptionSubscriber    исключения → JSON с нужным статусом
+  JsonObjectBodyListener     400 на JSON, который не объект
+```
+
+Почему так:
+
+- **Интерфейсы только на настоящих швах.** `PremiumFormulaInterface`: в задании сказано, что формула
+  изменится. `ExchangeRateProviderInterface`: граница с внешней системой, источник курсов меняется.
+  `DailyCoefficientTable`, `SupportedCurrencies`, `TripPeriod` остаются конкретными классами (KISS):
+  у них одна реализация и нет причины её подменять.
+- **Валидация и инварианты разделены.** Валидаторы отвечают за 4xx и спрашивают у тех же доменных сервисов
+  (`DailyCoefficientTable::supports()`, `SupportedCurrencies::supports()`), поэтому правило задано в одном месте.
+  Доменные исключения (`InvalidTripPeriodException`, `UnsupportedInsuranceAmountException`) защищают модель.
+  Если такое исключение дошло до HTTP, значит, валидация что-то пропустила. Это баг, и ответ 500 здесь честный,
+  поэтому «страховочного» преобразования доменных исключений в 422 нет.
+- **Курс кешируется таблицей целиком** на московские сутки: один запрос к ЦБ обслуживает и EUR, и USD.
+  Исключение бросается внутри колбэка кеша, поэтому сбой не кешируется и следующий запрос снова идёт в ЦБ.
+- **Деньги во float.** Задание явно допускает float и задаёт `round(x, 2)`, поэтому библиотека денег не нужна.
+
+## Точки расширения
+
+| Задача | Что сделать |
+|---|---|
+| Новая сумма или коэффициент для суммы | строка в `travel_insurance.daily_coefficients` (`config/packages/travel_insurance.yaml`). PHP не меняется |
+| Новая валюта | код в `travel_insurance.supported_currencies`. Курс подтянется из той же таблицы ЦБ |
+| Новый коэффициент (возраст, спорт, регион) | новая реализация `PremiumFormulaInterface` или декоратор над `DailyCoefficientFormula`, который домножает `Premium::amount`. Переключить алиас в `config/services.yaml`. Калькулятор не меняется. Если новый коэффициент нужно показать в ответе, поле добавляется в `Premium`, `TravelInsuranceQuote` и DTO ответа: осознанный компромисс KISS, пока коэффициент один |
+| Другой источник курсов | новая реализация `ExchangeRateProviderInterface` и алиас в `config/services.yaml` |
+| Коэффициенты в БД (MySQL + Doctrine) | тогда у `DailyCoefficientTable` появится вторая реализация, и стоит выделить интерфейс репозитория в Domain, а реализацию на Doctrine положить в Infrastructure. Сейчас хранить нечего, поэтому БД нет |
+
+## Зависимости
+
+| Пакет | Зачем |
+|---|---|
+| `symfony/framework-bundle`, `runtime`, `console`, `dotenv`, `yaml` | скелет Symfony 8.2 |
+| `symfony/serializer`, `symfony/property-access` | `#[MapRequestPayload]`: JSON → DTO со строгими типами и списком ошибок по полям |
+| `symfony/validator` | ограничения DTO и свои валидаторы |
+| `symfony/http-client` | запрос к ЦБ с таймаутом; в тестах `MockHttpClient` без сети |
+| `symfony/clock` | «сегодня» через PSR-20 `ClockInterface`; в тестах фиксированный `MockClock` |
+| ext-redis + сервис `redis` | пул `cache.app` в Redis: курс общий для всех PHP-воркеров и инстансов, ЦБ вызывается раз в сутки, а не раз на воркер. В тестах кеш в памяти |
+| dev: `phpunit/phpunit`, `symfony/phpunit-bridge` | тесты; bridge сообщает о депрекейшенах |
+| dev: `symfony/browser-kit` | `WebTestCase`: функциональные тесты через ядро без веб-сервера |
+| dev: `phpstan/phpstan`, `friendsofphp/php-cs-fixer` | статический анализ (уровень 8) и PSR-стиль |
+
+## Тесты
+
+Три набора в `phpunit.dist.xml`:
+
+- `tests/Unit`: домен, сценарий и разбор ответа ЦБ.
+- `tests/Integration`: провайдер курсов из контейнера с настоящим кешем. Проверяется, что одна таблица
+  обслуживает все валюты, кеш делится по московским суткам, а сбой не кешируется.
+- `tests/Functional`: HTTP-запросы ко всему приложению: пример из задания, граничные случаи,
+  все коды ошибок.
+
+**Моков нет.** Вместо `createMock()` используются:
+
+- настоящие объекты домена;
+- `InMemoryExchangeRateProvider`: простая реализация нашего же порта;
+- `MockClock`: фиксированное время;
+- `MockHttpClient` с настоящим ответом ЦБ (`tests/Fixtures/Cbr/XML_daily_2025-10-04.xml`, windows-1251,
+  запрошен за воскресенье 05.10.2025, ЦБ вернул таблицу за субботу 04.10).
+
+В функциональных и интеграционных тестах работает настоящий `CbrExchangeRateProvider` из контейнера.
+Подменяется только HTTP-транспорт: `http_client.mock_response_factory` указывает на
+`FakeCbrResponseFactory`, который играет роль сервера ЦБ. Поэтому тесты проверяют поведение
+(расчёт, коды ответов, запрос к ЦБ, кеш), а не вызовы методов.
