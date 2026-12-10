@@ -11,3 +11,14 @@ services:
 
     App\:
         resource: '../src/'
+
+    # --- Travel insurance -------------------------------------------------------
+
+    App\TravelInsurance\Domain\DailyCoefficientTable:
+        arguments: ['%travel_insurance.daily_coefficients%']
+
+    App\TravelInsurance\Domain\SupportedCurrencies:
+        arguments: ['%travel_insurance.supported_currencies%']
+
+    # Pricing rule. A new factor = a new implementation or a decorator; switch it here.
+    App\TravelInsurance\Domain\Premium\PremiumFormulaInterface: '@App\TravelInsurance\Domain\Premium\DailyCoefficientFormula'

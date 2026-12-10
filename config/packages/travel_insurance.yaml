@@ -1,0 +1,10 @@
+# Business settings of the travel insurance (VZR) calculator.
+# Adding an amount or a currency here needs no PHP change.
+parameters:
+    # Insurance amount => daily coefficient. Amounts not listed are rejected with 422.
+    travel_insurance.daily_coefficients:
+        30000: 0.6
+        50000: 0.8
+
+    # Policy currencies (ISO 4217). Each must be published by the rate source (CBR).
+    travel_insurance.supported_currencies: [EUR, USD]
