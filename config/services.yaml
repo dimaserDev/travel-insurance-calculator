@@ -26,6 +26,14 @@ services:
     # Rate source. Another bank = another implementation; switch it here.
     App\TravelInsurance\Application\ExchangeRate\ExchangeRateProviderInterface: '@App\TravelInsurance\Infrastructure\ExchangeRate\Cbr\CbrExchangeRateProvider'
 
+    travel_insurance.clock:
+        class: Symfony\Component\Clock\NativeClock
+        arguments: ['%travel_insurance.timezone%']
+
+    App\TravelInsurance\Application\TravelInsuranceCalculator:
+        arguments:
+            $clock: '@travel_insurance.clock'
+
     App\TravelInsurance\Infrastructure\ExchangeRate\Cbr\CbrDailyRatesClient:
         arguments:
             $dailyRatesUrl: '%travel_insurance.cbr.daily_rates_url%'

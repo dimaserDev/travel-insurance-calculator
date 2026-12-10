@@ -9,6 +9,9 @@ parameters:
     # Policy currencies (ISO 4217). Each must be published by the rate source (CBR).
     travel_insurance.supported_currencies: [EUR, USD]
 
+    # Timezone of the application clock, i.e. what "today" means when the rate is requested.
+    travel_insurance.timezone: 'Europe/Moscow'
+
     travel_insurance.cbr.daily_rates_url: 'https://www.cbr.ru/scripts/XML_daily.asp'
     travel_insurance.cbr.timeout_seconds: 5.0
 
