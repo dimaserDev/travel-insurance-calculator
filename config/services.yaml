@@ -49,6 +49,11 @@ when@test:
             autowire: true
             autoconfigure: true
 
+        # Fixed "today": Sunday 2025-10-05 in Moscow, so the CBR answers with Saturday's table.
+        travel_insurance.clock:
+            class: Symfony\Component\Clock\MockClock
+            arguments: ['2025-10-05 12:00:00', '%travel_insurance.timezone%']
+
         # Plays the role of the CBR server; see http_client.mock_response_factory.
         App\Tests\Support\FakeCbrResponseFactory:
             public: true
