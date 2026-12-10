@@ -1,4 +1,6 @@
 {
+    "name": "dimaserdev/travel-insurance-calculator",
+    "description": "JSON API that prices travel insurance (VZR) in the policy currency and in rubles at the CBR rate.",
     "type": "project",
     "license": "proprietary",
     "minimum-stability": "stable",
