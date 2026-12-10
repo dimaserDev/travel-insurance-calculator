@@ -150,6 +150,7 @@ final class CalculateTravelInsuranceTest extends WebTestCase
         yield 'February 30' => [['endDate' => '2025-02-30'], 'endDate'];
         yield 'date with time' => [['endDate' => '2025-10-03T10:00:00'], 'endDate'];
         yield 'end before start' => [['startDate' => '2025-10-03', 'endDate' => '2025-10-01'], 'endDate'];
+        yield 'unknown field' => [['promoCode' => 'X'], 'promoCode'];
         yield 'trip longer than limit' => [['startDate' => '0001-01-01', 'endDate' => '9999-12-31'], 'endDate'];
     }
 

@@ -10,6 +10,8 @@ use App\TravelInsurance\Presentation\Http\Response\CalculateTravelInsuranceRespo
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpKernel\Attribute\MapRequestPayload;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 
 final readonly class CalculateTravelInsuranceController
 {
@@ -20,7 +22,11 @@ final readonly class CalculateTravelInsuranceController
 
     #[Route('/api/travel-insurance/calculate', name: 'travel_insurance_calculate', methods: ['POST'])]
     public function __invoke(
-        #[MapRequestPayload(acceptFormat: 'json')]
+        // Unknown fields are rejected; collecting them turns them into 422 violations instead of a 500.
+        #[MapRequestPayload(acceptFormat: 'json', serializationContext: [
+            AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+            DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+        ])]
         CalculateTravelInsuranceRequest $request,
     ): JsonResponse {
         $quote = $this->calculator->calculate($request->toPolicyTerms());
