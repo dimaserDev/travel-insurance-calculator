@@ -221,9 +221,8 @@ final class CalculateTravelInsuranceTest extends WebTestCase
      */
     public static function cbrFailures(): iterable
     {
+        // Every parsing failure mode is covered by CbrDailyRatesClientTest; here only the HTTP mapping to 503 matters.
         yield 'transport error' => [new MockResponse('', ['error' => 'Connection timed out'])];
-        yield 'server error' => [new MockResponse('', ['http_code' => 500])];
-        yield 'garbage' => [new MockResponse('<html>Maintenance')];
         yield 'currency absent' => [new MockResponse(
             '<?xml version="1.0" encoding="windows-1251"?><ValCurs Date="04.10.2025" name="Foreign Currency Market">'
             .'<Valute ID="R01235"><NumCode>840</NumCode><CharCode>USD</CharCode><Nominal>1</Nominal><Value>81,8969</Value></Valute>'

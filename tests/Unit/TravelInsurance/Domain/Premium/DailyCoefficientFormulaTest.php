@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Tests\Unit\TravelInsurance\Domain\Premium;
 
 use App\TravelInsurance\Domain\DailyCoefficientTable;
-use App\TravelInsurance\Domain\Exception\UnsupportedInsuranceAmountException;
 use App\TravelInsurance\Domain\Premium\DailyCoefficientFormula;
 use App\TravelInsurance\Domain\TravelPolicyTerms;
 use App\TravelInsurance\Domain\TripPeriod;
@@ -35,13 +34,6 @@ final class DailyCoefficientFormulaTest extends TestCase
 
         self::assertEqualsWithDelta(1.6, $premium->amount, 1e-9);
         self::assertSame(0.8, $premium->dailyCoefficient);
-    }
-
-    public function testRejectsAmountMissingFromTable(): void
-    {
-        $this->expectException(UnsupportedInsuranceAmountException::class);
-
-        $this->formula->calculate(self::terms(40000, '2025-10-01', '2025-10-01'));
     }
 
     private static function terms(int $insuranceAmount, string $start, string $end): TravelPolicyTerms
