@@ -1,0 +1,43 @@
+# Layer rules of the TravelInsurance module: dependencies point inward only.
+deptrac:
+  paths:
+    - ./src/TravelInsurance
+  layers:
+    - name: Domain
+      collectors:
+        - type: directory
+          value: src/TravelInsurance/Domain/.*
+    - name: Application
+      collectors:
+        - type: directory
+          value: src/TravelInsurance/Application/.*
+    - name: Infrastructure
+      collectors:
+        - type: directory
+          value: src/TravelInsurance/Infrastructure/.*
+    - name: Presentation
+      collectors:
+        - type: directory
+          value: src/TravelInsurance/Presentation/.*
+    - name: Symfony
+      collectors:
+        - type: classNameRegex
+          value: '#^Symfony\\#'
+    - name: Psr
+      collectors:
+        - type: classNameRegex
+          value: '#^Psr\\#'
+  ruleset:
+    Domain: ~
+    Application:
+      - Domain
+      - Psr
+    Infrastructure:
+      - Application
+      - Domain
+      - Symfony
+      - Psr
+    Presentation:
+      - Application
+      - Domain
+      - Symfony

@@ -13,6 +13,8 @@ make up        # API на http://localhost:8000 + Redis
 make test      # PHPUnit: unit, integration, functional
 make cs        # php-cs-fixer (@Symfony + @PER-CS), только проверка
 make stan      # PHPStan, уровень 8
+make arch      # deptrac: зависимости между слоями
+make check     # cs + stan + arch + test
 ```
 
 ## API
@@ -71,6 +73,7 @@ curl -s http://localhost:8000/api/travel-insurance/calculate \
 
 Один модуль `src/TravelInsurance`, слои в стиле DDD. Зависимости направлены внутрь:
 Domain и Application не импортируют Symfony.
+Правило проверяет deptrac (`deptrac.yaml`, `make arch`): нарушение слоя ломает проверку.
 
 ```
 Domain/                      чистый PHP: бизнес-правила
@@ -142,6 +145,7 @@ Presentation/Http/
 | dev: `phpunit/phpunit`, `symfony/phpunit-bridge` | тесты; bridge сообщает о депрекейшенах |
 | dev: `symfony/browser-kit` | `WebTestCase`: функциональные тесты через ядро без веб-сервера |
 | dev: `phpstan/phpstan`, `friendsofphp/php-cs-fixer` | статический анализ (уровень 8) и PSR-стиль |
+| dev: `deptrac/deptrac` | архитектура проверяется автоматически, а не только описана: Domain ни от чего не зависит, Application видит только Domain и PSR, Symfony допустим лишь в Infrastructure и Presentation |
 
 ## Тесты
 
