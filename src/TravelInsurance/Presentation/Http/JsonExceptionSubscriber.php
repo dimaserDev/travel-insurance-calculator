@@ -76,9 +76,10 @@ final readonly class JsonExceptionSubscriber implements EventSubscriberInterface
      */
     private static function error(int $status, string $message, array $violations = [], array $headers = []): JsonResponse
     {
-        // Plain quotes and Cyrillic instead of the HTML-safe " escapes: this is an API, not a page.
+        // Plain quotes and Cyrillic instead of HTML-safe unicode escapes: this is an API, not a page.
+        // Messages may quote raw client input (e.g. a Host header), so invalid UTF-8 must not break encoding.
         return new JsonResponse(status: $status, headers: $headers)
-            ->setEncodingOptions(\JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES)
+            ->setEncodingOptions(\JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_INVALID_UTF8_SUBSTITUTE)
             ->setData(['error' => $message, 'violations' => $violations]);
     }
 }

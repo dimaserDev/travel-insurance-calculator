@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Full HTTP round trip with the production wiring; only the CBR server is faked.
@@ -179,6 +180,26 @@ final class CalculateTravelInsuranceTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(415);
         self::assertSame([], $this->responseData()['violations']);
+    }
+
+    public function testInvalidUtf8InHostHeaderIsAClientError(): void
+    {
+        // Built by hand, as a web server would pass it: the test browser itself refuses such a Host.
+        $request = new Request(
+            server: [
+                'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => self::URL,
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_HOST' => "\xFF",
+            ],
+            content: (string) json_encode(self::EXAMPLE),
+        );
+
+        $response = $this->client->getKernel()->handle($request);
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame('application/json', $response->headers->get('Content-Type'));
+        self::assertJson((string) $response->getContent());
     }
 
     #[DataProvider('cbrFailures')]
