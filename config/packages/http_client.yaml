@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../schema.json
+when@test:
+    http_client:
+        # No real HTTP in tests: every request is answered by this fake CBR.
+        mock_response_factory: App\Tests\Support\FakeCbrResponseFactory

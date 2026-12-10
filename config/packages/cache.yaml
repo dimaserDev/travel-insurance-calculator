@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../schema.json
+cache:
+    # Unique name of your app: used to compute stable namespaces for cache keys.
+    prefix_seed: euroins/travel_insurance_calculator
+
+    # Shared by all PHP workers and instances, so the CBR is called once per day, not once per worker.
+    app: cache.adapter.redis
+    default_redis_provider: '%env(REDIS_URL)%'
+
+when@test:
+    cache:
+        app: cache.adapter.array
