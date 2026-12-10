@@ -107,7 +107,9 @@ Presentation/Http/
   у них одна реализация и нет причины её подменять.
 - **Валидация и инварианты разделены.** Валидаторы отвечают за 4xx и спрашивают у тех же доменных сервисов
   (`DailyCoefficientTable::supports()`, `SupportedCurrencies::supports()`), поэтому правило задано в одном месте.
-  Доменные исключения (`InvalidTripPeriodException`, `UnsupportedInsuranceAmountException`) защищают модель.
+  Доменные исключения (`InvalidTripPeriodException`, `UnsupportedInsuranceAmountException`,
+  `UnsupportedCurrencyException`) защищают модель при любом входе, не только HTTP: калькулятор проверяет валюту
+  через `SupportedCurrencies::assertSupported()` до запроса курса.
   Если такое исключение дошло до HTTP, значит, валидация что-то пропустила. Это баг, и ответ 500 здесь честный,
   поэтому «страховочного» преобразования доменных исключений в 422 нет.
 - **Курс кешируется таблицей целиком** на московские сутки: один запрос к ЦБ обслуживает и EUR, и USD.

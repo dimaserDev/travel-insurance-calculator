@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\TravelInsurance\Domain;
 
+use App\TravelInsurance\Domain\Exception\UnsupportedCurrencyException;
+
 /**
  * Currencies a policy can be issued in. The only source of truth for currency validation.
  */
@@ -33,6 +35,16 @@ final readonly class SupportedCurrencies
     public function supports(string $currency): bool
     {
         return \in_array($currency, $this->codes, true);
+    }
+
+    /**
+     * @throws UnsupportedCurrencyException
+     */
+    public function assertSupported(string $currency): void
+    {
+        if (!$this->supports($currency)) {
+            throw UnsupportedCurrencyException::forCurrency($currency);
+        }
     }
 
     /**
