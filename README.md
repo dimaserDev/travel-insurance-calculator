@@ -73,7 +73,7 @@ curl -s http://localhost:8000/api/travel-insurance/calculate \
 |---|---|
 | 400 | битый JSON, пустое тело, JSON не объект (`[]`, `"x"`), невалидный UTF-8 во входе (в том числе в заголовке `Host`) |
 | 415 | `Content-Type` не JSON |
-| 422 | нет поля, `null`, неверный тип (`"abc"`, `30000.5`), сумма или валюта не поддерживается, дата не в формате `Y-m-d` или не существует (`2025-02-30`), дата окончания раньше даты начала |
+| 422 | нет поля, `null`, неверный тип (`"abc"`, `30000.5`), сумма или валюта не поддерживается, дата не в формате `Y-m-d` или не существует (`2025-02-30`), дата окончания раньше даты начала, поездка длиннее `travel_insurance.max_trip_days` (365 дней) |
 | 503 | курс недоступен: ЦБ не отвечает, ответил ошибкой или мусором, в таблице нет валюты |
 
 Ошибка во входных данных никогда не даёт 5xx. Валюта сравнивается строго: `eur` и `" EUR"` отклоняются, а не исправляются.
@@ -90,6 +90,7 @@ Domain/                      чистый PHP: бизнес-правила
   TravelPolicyTerms          что страхуем: сумма, период, валюта
   DailyCoefficientTable      сумма → дневной коэффициент; единственный источник допустимых сумм
   SupportedCurrencies        единственный источник допустимых валют
+  TripDurationLimit          единственный источник максимальной длины поездки
   ExchangeRate               курс: рублей за единицу валюты и дата, на которую он установлен
   TravelInsuranceQuote       итог расчёта: округление и пересчёт в рубли (TravelInsuranceQuote::price)
   Premium/
@@ -117,13 +118,14 @@ Presentation/Http/
 
 - **Интерфейсы только на настоящих швах.** `PremiumFormulaInterface`: в задании сказано, что формула
   изменится. `ExchangeRateProviderInterface`: граница с внешней системой, источник курсов меняется.
-  `DailyCoefficientTable`, `SupportedCurrencies`, `TripPeriod` остаются конкретными классами (KISS):
+  `DailyCoefficientTable`, `SupportedCurrencies`, `TripDurationLimit`, `TripPeriod` остаются конкретными классами (KISS):
   у них одна реализация и нет причины её подменять.
 - **Валидация и инварианты разделены.** Валидаторы отвечают за 4xx и спрашивают у тех же доменных сервисов
-  (`DailyCoefficientTable::supports()`, `SupportedCurrencies::supports()`), поэтому правило задано в одном месте.
+  (`DailyCoefficientTable::supports()`, `SupportedCurrencies::supports()`, `TripDurationLimit::allows()`), поэтому правило задано в одном месте.
   Доменные исключения (`InvalidTripPeriodException`, `UnsupportedInsuranceAmountException`,
-  `UnsupportedCurrencyException`) защищают модель при любом входе, не только HTTP: калькулятор проверяет валюту
-  через `SupportedCurrencies::assertSupported()` до запроса курса.
+  `UnsupportedCurrencyException`, `TripTooLongException`) защищают модель при любом входе, не только HTTP:
+  калькулятор проверяет валюту и длину поездки (`SupportedCurrencies::assertSupported()`,
+  `TripDurationLimit::assertAllowed()`) до запроса курса.
   Если такое исключение дошло до HTTP, значит, валидация что-то пропустила. Это баг, и ответ 500 здесь честный,
   поэтому «страховочного» преобразования доменных исключений в 422 нет.
 - **Курс кешируется таблицей целиком** на московские сутки: один запрос к ЦБ обслуживает и EUR, и USD.
@@ -142,6 +144,7 @@ Presentation/Http/
 |---|---|
 | Новая сумма или коэффициент для суммы | строка в `travel_insurance.daily_coefficients` (`config/packages/travel_insurance.yaml`). PHP не меняется |
 | Новая валюта | код в `travel_insurance.supported_currencies`. Курс подтянется из той же таблицы ЦБ |
+| Другая максимальная длина поездки | `travel_insurance.max_trip_days`. PHP не меняется |
 | Новый коэффициент (возраст, спорт, регион) | новая реализация `PremiumFormulaInterface` или декоратор над `DailyCoefficientFormula`, который домножает `Premium::amount`. Переключить алиас в `config/services.yaml`. Калькулятор не меняется |
 | Другой источник курсов | новая реализация `ExchangeRateProviderInterface` и алиас в `config/services.yaml` |
 | Коэффициенты в БД (MySQL + Doctrine) | тогда у `DailyCoefficientTable` появится вторая реализация, и стоит выделить интерфейс репозитория в Domain, а реализацию на Doctrine положить в Infrastructure. Сейчас хранить нечего, поэтому БД нет |

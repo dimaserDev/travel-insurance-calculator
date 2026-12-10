@@ -1,5 +1,5 @@
 # Business settings of the travel insurance (VZR) calculator.
-# Adding an amount or a currency here needs no PHP change.
+# Adding an amount or a currency, or changing the trip limit, needs no PHP change.
 parameters:
     # Insurance amount => daily coefficient. Amounts not listed are rejected with 422.
     travel_insurance.daily_coefficients:
@@ -8,6 +8,9 @@ parameters:
 
     # Policy currencies (ISO 4217). Each must be published by the rate source (CBR).
     travel_insurance.supported_currencies: [EUR, USD]
+
+    # Longest trip one policy covers, both boundary days included. Longer trips are rejected with 422.
+    travel_insurance.max_trip_days: 365
 
     # Timezone of the application clock, i.e. what "today" means when the rate is requested.
     travel_insurance.timezone: 'Europe/Moscow'

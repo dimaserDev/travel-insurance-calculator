@@ -20,6 +20,9 @@ services:
     App\TravelInsurance\Domain\SupportedCurrencies:
         arguments: ['%travel_insurance.supported_currencies%']
 
+    App\TravelInsurance\Domain\TripDurationLimit:
+        arguments: ['%travel_insurance.max_trip_days%']
+
     # Pricing rule. A new factor = a new implementation or a decorator; switch it here.
     App\TravelInsurance\Domain\Premium\PremiumFormulaInterface: '@App\TravelInsurance\Domain\Premium\DailyCoefficientFormula'
 

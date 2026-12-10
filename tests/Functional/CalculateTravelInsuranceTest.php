@@ -67,6 +67,16 @@ final class CalculateTravelInsuranceTest extends WebTestCase
         self::assertSame(0.6, $this->responseData()['totalCost']);
     }
 
+    public function testAcceptsTripOfMaximumLength(): void
+    {
+        $this->cbr->respondWith(FakeCbrResponseFactory::fixture('XML_daily_test_rates.xml'));
+
+        $this->postJson(['startDate' => '2025-01-01', 'endDate' => '2025-12-31'] + self::EXAMPLE);
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(365, $this->responseData()['tripDays']);
+    }
+
     public function testCalculatesHigherAmountInUsd(): void
     {
         $this->cbr->respondWith(FakeCbrResponseFactory::fixture('XML_daily_test_rates.xml'));
@@ -140,6 +150,7 @@ final class CalculateTravelInsuranceTest extends WebTestCase
         yield 'February 30' => [['endDate' => '2025-02-30'], 'endDate'];
         yield 'date with time' => [['endDate' => '2025-10-03T10:00:00'], 'endDate'];
         yield 'end before start' => [['startDate' => '2025-10-03', 'endDate' => '2025-10-01'], 'endDate'];
+        yield 'trip longer than limit' => [['startDate' => '0001-01-01', 'endDate' => '9999-12-31'], 'endDate'];
     }
 
     public function testReportsEveryMissingField(): void
